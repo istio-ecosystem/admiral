@@ -283,6 +283,13 @@ func (c *Controller) Run(stopCh <-chan struct{}) {
 	defer utilruntime.HandleCrash()
 	defer c.queue.ShutDown()
 
+	// workers block in queue.Get(), so the queue has to be shut down when
+	// stopCh closes. Waiting for Run to return first never happens.
+	go func() {
+		<-stopCh
+		c.queue.ShutDown()
+	}()
+
 	log.Infof("Starting controller=%v cluster=%v", c.name, c.cluster)
 
 	go c.informer.Run(stopCh)
