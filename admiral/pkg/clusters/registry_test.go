@@ -438,6 +438,31 @@ func TestUpdateCacheController(t *testing.T) {
 	}
 }
 
+// A failed add leaves the cluster in the secret controller's cache without a
+// remote controller. The next secret update must create it, not panic.
+func TestUpdateCacheControllerWithoutExistingController(t *testing.T) {
+	setupForRegistryTests()
+	p := common.AdmiralParams{
+		KubeconfigPath:                "testdata/fake.config",
+		CacheReconcileDuration:        300 * time.Second,
+		SeAndDrCacheReconcileDuration: 150 * time.Second,
+	}
+	config, err := clientcmd.BuildConfigFromFlags("", "testdata/fake.config")
+	if err != nil {
+		t.Fatalf("Unexpected error getting client %v", err)
+	}
+	rr, _ := InitAdmiral(context.Background(), p)
+	if rr.GetRemoteController("new.cluster") != nil {
+		t.Fatal("expected no remote controller")
+	}
+	if err := rr.updateCacheController(config, "new.cluster", common.GetResyncIntervals()); err != nil {
+		t.Fatalf("Unexpected error doing update %v", err)
+	}
+	if rr.GetRemoteController("new.cluster") == nil {
+		t.Fatal("expected remote controller to be created")
+	}
+}
+
 func checkIfLogged(entries []*logrus.Entry, phrase string) bool {
 	for _, entry := range entries {
 		if strings.Contains(entry.Message, phrase) {

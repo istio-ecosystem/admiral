@@ -302,6 +302,11 @@ func (r *RemoteRegistry) updateCacheController(clientConfig *rest.Config, cluste
 	//This is a temporary fix to only do the controller refresh if the API Server of the remote cluster has changed
 	//The refresh will still park goroutines and still increase memory usage. But it will be a *much* slower leak. Filed https://github.com/istio-ecosystem/admiral/issues/122 for that.
 	controller := r.GetRemoteController(clusterID)
+	if controller == nil {
+		// the earlier add failed, so there is nothing to refresh, create it
+		logrus.Infof("No remote controller found, creating cache controllers for cluster=%v", clusterID)
+		return r.createCacheController(clientConfig, clusterID, resyncPeriod)
+	}
 	if clientConfig.Host != controller.ApiServer {
 		logrus.Infof("Client mismatch, recreating cache controllers for cluster=%v", clusterID)
 		if err := r.deleteCacheController(clusterID); err != nil {
